@@ -1,0 +1,4 @@
+dist/
+README.txt
+__pycache__/
+*.pyc

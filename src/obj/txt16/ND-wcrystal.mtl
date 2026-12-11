@@ -1,0 +1,40 @@
+render_material_only 1
+force_full_alpha 1
+
+// Deep-blue glass tint over the floor behind the crystal
+render_pass
+{
+   blend DST_COLOR ZERO
+   RGB 0.35 0.50 0.75
+   shaded 0
+}
+
+// Semi-transparent remastered crystal facets
+render_pass
+{
+   texture $TEXTURE
+   blend SRC_ALPHA INV_SRC_ALPHA
+   alpha 0.45
+   shaded 1
+}
+
+// Specular reflection + scrolling water shimmer
+render_pass
+{
+   texture env/eng1
+   blend DST_COLOR ONE
+   uv_source ENVIRONMENT
+   mipmap_bias 4
+   shaded 0
+}
+
+render_pass
+{
+   blend DST_COLOR ONE
+   alpha 0.65
+   texture ../../materials/noise.png
+   shaded 0
+   uv_mod SCROLL -0.04 -0.05 0 0
+   uv_mod SCALE 1 1
+   uv_mod SPIN -0.2
+}
