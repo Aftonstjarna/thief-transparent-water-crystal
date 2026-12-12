@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack src/ into a .kpf archive, package external folders, and optionally install."""
+"""Pack src/ into a .kpf archive, build root-extract & res release zips, and optionally install."""
 
 import argparse
 import json
@@ -53,10 +53,8 @@ def read_mod_version(repo_root: Path) -> str:
     return version
 
 
-def build_release_zip(repo_root: Path, kpf_path: Path, output_dir: Path) -> Path | None:
+def build_release_zip(repo_root: Path, kpf_path: Path, output_dir: Path) -> Path:
     ext_dirs = find_external_dirs(repo_root)
-    if not ext_dirs:
-        return None
     version = read_mod_version(repo_root)
     output_dir.mkdir(parents=True, exist_ok=True)
     zip_path = output_dir / f"{MOD_NAME}-{version}.zip"
@@ -68,6 +66,31 @@ def build_release_zip(repo_root: Path, kpf_path: Path, output_dir: Path) -> Path
                 for file_path in sorted(p for p in ext_dir.rglob("*") if p.is_file()):
                     arcname = file_path.relative_to(repo_root).as_posix()
                     zf.write(file_path, arcname)
+        tmp_path.replace(zip_path)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()
+    return zip_path
+
+
+def build_res_zip(repo_root: Path, output_dir: Path) -> Path | None:
+    src_dir = repo_root / "src"
+    asset_files = [
+        p
+        for p in sorted(src_dir.rglob("*"))
+        if p.is_file() and p.relative_to(src_dir).as_posix() != "modinfo.json"
+    ]
+    if not asset_files:
+        return None
+    version = read_mod_version(repo_root)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = output_dir / f"{MOD_NAME}-{version}-res.zip"
+    tmp_path = zip_path.with_name(zip_path.name + ".tmp")
+    try:
+        with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for file_path in asset_files:
+                arcname = f"res/{file_path.relative_to(src_dir).as_posix()}"
+                zf.write(file_path, arcname)
         tmp_path.replace(zip_path)
     finally:
         if tmp_path.exists():
@@ -120,8 +143,11 @@ def main() -> None:
     print(f"Built {out}")
 
     release_zip = build_release_zip(repo_root, out, out.parent)
-    if release_zip is not None:
-        print(f"Built {release_zip}")
+    print(f"Built {release_zip}")
+
+    res_zip = build_res_zip(repo_root, out.parent)
+    if res_zip is not None:
+        print(f"Built {res_zip}")
 
     if args.install is not None:
         install_to_game(repo_root, out, args.install.resolve())
